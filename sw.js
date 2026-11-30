@@ -4,7 +4,7 @@
                Network-First pour les données temps réel
 */
 
-const CACHE_NAME = 'trading-dashboard-v89';
+const CACHE_NAME = 'trading-dashboard-v90';
 const STATIC_ASSETS = [
   './manifest.json',
   './icons/icon-192.png',
