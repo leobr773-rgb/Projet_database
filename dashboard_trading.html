@@ -2016,9 +2016,9 @@ function selectType(t) {
 let fcOpenType  = 'maker';
 let fcCloseType = 'maker';
 
-// Adapte les types Maker/Taker selon le compte actif (scalping = taker, day = maker)
+// Les deux comptes utilisent les frais Maker
 function syncFeeTypeToAccount() {
-  const type = currentAccount === 'scalp' ? 'taker' : 'maker';
+  const type = 'maker';
   setFeeType('open',  type);
   setFeeType('close', type);
   // Met à jour le champ frais fixes du calculateur de risque
