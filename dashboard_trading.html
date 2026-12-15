@@ -427,6 +427,13 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <!-- Calculateur risque -->
     <div style="background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;">
       <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px;">⚖️ Calculateur taille de position</div>
+      <!-- Bandeau historique calibration -->
+      <div id="rc-hist-banner" style="display:none;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
+        <span style="font-size:14px;">📊</span>
+        <div style="flex:1;font-size:11px;color:var(--muted);">Stop moyen calibré sur l'historique</div>
+        <div id="rc-hist-val" style="font-size:13px;font-weight:800;color:var(--gold);">—</div>
+        <div id="rc-hist-count" style="font-size:10px;color:var(--muted);"></div>
+      </div>
       <!-- Inputs -->
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
         <div>
@@ -441,13 +448,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
             style="width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:7px 8px;font-size:13px;font-weight:700;text-align:right;box-sizing:border-box;"
             oninput="calcRisk()">
         </div>
-        <div>
-          <div style="font-size:10px;color:var(--muted);margin-bottom:3px;">📏 Distance stop (%)</div>
-          <input id="rc-stop-dist" type="text" inputmode="decimal"
-            style="width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:7px 8px;font-size:13px;font-weight:700;text-align:right;box-sizing:border-box;"
-            placeholder="1.5" oninput="calcRisk()">
-        </div>
-        <div>
+        <div style="grid-column:1/-1;">
           <div style="font-size:10px;color:var(--muted);margin-bottom:3px;">💸 Frais open+close (%)</div>
           <input id="rc-fee" type="text" inputmode="decimal" value="0.04"
             style="width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:7px 8px;font-size:13px;font-weight:700;text-align:right;box-sizing:border-box;"
@@ -2878,29 +2879,62 @@ function drawMCPaths(paths, nTrades, objMult, ddLimit, startRatio) {
   svg.innerHTML = html;
 }
 
+// Calcule la perte moyenne réelle en % du capital depuis l'historique
+function calcAvgStopPct() {
+  const trades = (appData?.trades || []).filter(t => (t.type || 'reel') === 'reel' && t.pnl !== 0 && t.pnl !== undefined);
+  if (trades.length === 0) return null;
+  let runSolde = SOLDE_INIT() + totalDeposits();
+  let sumPct = 0, count = 0;
+  for (const t of appData.trades) {
+    const soldeBefore = runSolde;
+    runSolde += pnlNet(t);
+    if ((t.type || 'reel') !== 'reel' || !t.pnl || soldeBefore <= 0) continue;
+    // perte réelle en % du capital avant le trade (valeur absolue)
+    sumPct += Math.abs(pnlNet(t)) / soldeBefore * 100;
+    count++;
+  }
+  return count > 0 ? { avg: sumPct / count, count } : null;
+}
+
 function calcRisk() {
   const capital   = parseFloat(document.getElementById('rc-capital').value)    || 0;
   const riskPct   = parseFloat(document.getElementById('rc-risk').value)       || 0;
-  const stopDist  = parseFloat(document.getElementById('rc-stop-dist').value)  || 0;  // % distance stop
   const feePct    = parseFloat(document.getElementById('rc-fee').value)        || 0;  // % frais open+close sur position
   const fundRate  = parseFloat(document.getElementById('rc-fund-rate').value)  || 0;  // %/h sur position
   const fundHours = parseFloat(document.getElementById('rc-fund-hours').value) || 0;
+
+  // Stop calibré sur l'historique
+  const histData = calcAvgStopPct();
+  const stopDist = histData ? histData.avg : 0;
+
+  // Mise à jour bandeau historique
+  const banner = document.getElementById('rc-hist-banner');
+  const histVal = document.getElementById('rc-hist-val');
+  const histCount = document.getElementById('rc-hist-count');
+  if (banner && histData) {
+    banner.style.display = 'flex';
+    histVal.textContent  = stopDist.toFixed(2) + '%';
+    histCount.textContent = histData.count + ' trade' + (histData.count > 1 ? 's' : '');
+  } else if (banner) {
+    banner.style.display = 'none';
+  }
 
   const rTot     = capital * riskPct / 100;   // enveloppe totale ($)
   const fundSign = rcSide === 'long' ? 1 : -1;
 
   // Taille position : budget / (stop% + frais% + funding%) tous en % de position
-  // funding en % position = fundRate(%/h) × hours → sur position, pas capital
-  const fundPct    = fundRate * fundHours * fundSign; // % de position
-  const totalCostPct = stopDist + feePct + fundPct;   // % de position pour tout couvrir
+  const fundPct      = fundRate * fundHours * fundSign;
+  const totalCostPct = stopDist + feePct + fundPct;
 
   const posSize = (capital > 0 && totalCostPct > 0 && stopDist > 0)
     ? rTot / (totalCostPct / 100)
     : null;
 
   // Frais et funding calculés sur la taille de position réelle
-  const rFeeFixed = posSize ? posSize * feePct    / 100 : capital * feePct    / 100;
-  const rFunding  = posSize ? posSize * Math.abs(fundPct) / 100 * fundSign : capital * (fundRate / 100) * fundHours * fundSign;
+  const rFeeFixed = posSize ? posSize * feePct / 100 : capital * feePct / 100;
+  const rFunding  = posSize
+    ? posSize * Math.abs(fundPct) / 100 * fundSign
+    : capital * (fundRate / 100) * fundHours * fundSign;
   const rFeeTotal = rFeeFixed + rFunding;
   const rNet      = Math.max(0, rTot - rFeeTotal);   // perte max au stop ($)
 
@@ -2913,8 +2947,8 @@ function calcRisk() {
     sizeEl.textContent = posSize.toFixed(0) + '$';
     subEl.textContent  = 'levier ×' + (posSize / capital).toFixed(1);
   } else {
-    sizeEl.textContent = stopDist > 0 ? fmt(0) : '—';
-    subEl.textContent  = stopDist > 0 ? '' : 'entrez la distance stop';
+    sizeEl.textContent = '—';
+    subEl.textContent  = histData ? '' : 'pas assez de trades';
   }
 
   document.getElementById('risk-pos-val').textContent   = fmt(rNet);
