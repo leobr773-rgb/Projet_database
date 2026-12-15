@@ -3047,10 +3047,12 @@ function fmtMono(v) { return `<span class="text-mono">${v}</span>`; }
 
 function renderTrades() {
   // Recalculate running solde from PnL to fix any stale stored values
-  let runSolde = SOLDE_INIT();
+  let runSolde = SOLDE_INIT() + totalDeposits();
   const tradesWithSolde = appData.trades.map(t => {
+    const soldeBefore = runSolde;
     runSolde += pnlNet(t);
-    return { ...t, _solde: runSolde };
+    const riskMaxAbs = (t.risque > 0 && soldeBefore > 0) ? soldeBefore * t.risque / 100 : null;
+    return { ...t, _solde: runSolde, _riskMaxAbs: riskMaxAbs };
   });
   const trades = [...tradesWithSolde].reverse();
   const tbody = document.getElementById('tradeTbody');
@@ -3079,7 +3081,7 @@ function renderTrades() {
       <td class="text-mono ${pnlNet(t) > 0 ? 'text-gain' : pnlNet(t) < 0 ? 'text-perte' : ''}">
         ${t.pnl ? (t.pnl > 0 ? '+' : '') + t.pnl.toFixed(2) + '$' : '—'}
         ${t.frais ? `<div style="font-size:9px;color:var(--muted)">−${t.frais.toFixed(2)}$ frais</div>` : ''}
-        ${(() => { const soldeBefore = (t._solde ?? 0) - pnlNet(t); const rMax = t.risque && soldeBefore > 0 ? soldeBefore * t.risque / 100 : null; return rMax ? `<div style="font-size:9px;color:var(--muted)">risque max −${rMax.toFixed(2)}$</div>` : ''; })()}
+        ${t._riskMaxAbs ? `<div style="font-size:9px;color:var(--muted)">risque max −${t._riskMaxAbs.toFixed(2)}$</div>` : ''}
       </td>
       <td class="text-mono">${t._solde !== undefined ? t._solde.toFixed(2) + '$' : (t.solde ? t.solde.toFixed(2) + '$' : '—')}</td>
       <td style="white-space:nowrap">
@@ -3104,7 +3106,7 @@ function renderTrades() {
         <div><div class="tc-lbl">Setup</div>${t.setup || '—'}</div>
         <div><div class="tc-lbl">Session</div>${t.session || '—'}</div>
         <div><div class="tc-lbl">Qualité</div><span class="stars">${stars(t.qualite || 3)}</span></div>
-        <div><div class="tc-lbl">PnL net $</div><span class="${pnlNet(t) > 0 ? 'text-gain' : pnlNet(t) < 0 ? 'text-perte' : ''}">${t.pnl ? (pnlNet(t) > 0 ? '+' : '') + pnlNet(t).toFixed(2) + '$' : '—'}${t.frais ? ` <span style="font-size:10px;color:var(--muted)">(−${t.frais.toFixed(2)}$ frais)</span>` : ''}</span>${(() => { const soldeBefore = (t._solde ?? 0) - pnlNet(t); const rMax = t.risque && soldeBefore > 0 ? soldeBefore * t.risque / 100 : null; return rMax ? `<div style="font-size:10px;color:var(--muted);margin-top:2px;">risque max −${rMax.toFixed(2)}$</div>` : ''; })()}</div>
+        <div><div class="tc-lbl">PnL net $</div><span class="${pnlNet(t) > 0 ? 'text-gain' : pnlNet(t) < 0 ? 'text-perte' : ''}">${t.pnl ? (pnlNet(t) > 0 ? '+' : '') + pnlNet(t).toFixed(2) + '$' : '—'}${t.frais ? ` <span style="font-size:10px;color:var(--muted)">(−${t.frais.toFixed(2)}$ frais)</span>` : ''}</span>${t._riskMaxAbs ? `<div style="font-size:10px;color:var(--muted);margin-top:2px;">risque max −${t._riskMaxAbs.toFixed(2)}$</div>` : ''}</div>
         <div><div class="tc-lbl">Solde</div>${t._solde !== undefined ? t._solde.toFixed(2) + '$' : (t.solde ? t.solde.toFixed(2) + '$' : '—')}</div>
         ${t.note ? `<div style="grid-column:1/-1"><div class="tc-lbl">Note</div>${t.note}</div>` : ''}
         ${t.capture ? `<div style="grid-column:1/-1"><button onclick="triggerCaptureInput('${t.id}')" style="background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer;">🔄 Remplacer la capture</button></div>` : ''}
