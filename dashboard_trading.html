@@ -2943,19 +2943,21 @@ function calcRisk() {
   // Avec levier fixe : position = capital × levier
   const posSize = capital > 0 ? capital * levier : null;
 
-  // Risque réel par position = calibré depuis historique (pnlNet/soldeBefore, levier déjà inclus)
-  const rStopAbs   = capital > 0 && stopDist > 0 ? capital * stopDist / 100 : null;
+  // Enveloppe = budget max par position (3% du capital)
+  const enveloppePct = 3;
+  const rTot = capital > 0 ? capital * enveloppePct / 100 : null;
+
+  // Frais calculés sur la position notionnelle
   const rFeeFixed  = posSize ? posSize * feePct / 100 : 0;
   const rFunding   = posSize ? posSize * Math.abs(fundPct) / 100 * fundSign : 0;
   const rFeeTotal  = rFeeFixed + rFunding;
-  const rPerTrade  = rStopAbs ? rStopAbs + rFeeTotal : null;  // perte totale au stop
 
-  // Risque en % du capital
-  const rPctCapital = (rPerTrade && capital > 0) ? rPerTrade / capital * 100 : null;
+  // Stop max = ce qu'il reste après frais, toujours < enveloppe
+  const rStopMax = (rTot && rTot > rFeeTotal) ? rTot - rFeeTotal : null;
 
-  // Enveloppe = risque total capital (3% par défaut)
-  const enveloppePct = 3;
-  const rTot = capital > 0 ? capital * enveloppePct / 100 : null;
+  // Avertissement si l'historique dépasse l'enveloppe
+  const rStopHist  = capital > 0 && stopDist > 0 ? capital * stopDist / 100 : null;
+  const overBudget = rStopHist && rTot && rStopHist > rTot;
 
   const fmt = v => capital > 0 ? v.toFixed(2) + '$' : '—';
 
@@ -2974,22 +2976,20 @@ function calcRisk() {
     subEl.style.color  = 'var(--muted)';
   }
 
-  // Risque par position
-  document.getElementById('risk-pos-val').textContent = rPerTrade ? fmt(rPerTrade) : '—';
-  document.getElementById('risk-pos-pct').textContent = rPctCapital
-    ? rPctCapital.toFixed(2) + '% capital · stop ' + stopDist.toFixed(2) + '%'
-    : histData ? 'stop calibré ' + stopDist.toFixed(2) + '%' : 'enregistre des trades pour calibrer';
+  // Stop max = enveloppe - frais (toujours < enveloppe)
+  document.getElementById('risk-pos-val').textContent = rStopMax ? fmt(rStopMax) : '—';
+  document.getElementById('risk-pos-pct').textContent = rStopMax && capital > 0
+    ? 'frais ' + rFeeTotal.toFixed(2) + '$ · ' + (rStopMax / capital * 100).toFixed(2) + '% capital'
+      + (overBudget ? ' ⚠️ hist. ' + rStopHist.toFixed(2) + '$' : '')
+    : 'net après frais';
 
-  // Frais
+  // Enveloppe totale (éléments cachés conservés)
   document.getElementById('risk-fee-val').textContent = posSize ? fmt(rFeeTotal) : '—';
-  document.getElementById('risk-fee-pct').textContent = posSize
-    ? (rFeeFixed > 0 ? 'fixes ' + rFeeFixed.toFixed(2) + '$' : '') + (Math.abs(rFunding) > 0 ? (rFeeFixed > 0 ? ' + ' : '') + 'funding ' + Math.abs(rFunding).toFixed(2) + '$' : (rFeeFixed > 0 ? '' : '—'))
-    : 'fixes + funding';
+  document.getElementById('risk-fee-pct').textContent = 'fixes + funding';
 
-  // Enveloppe totale
   document.getElementById('risk-total-val').textContent = rTot ? fmt(rTot) : '—';
   document.getElementById('risk-total-pct').textContent = capital > 0
-    ? enveloppePct + '% du capital' + (rPerTrade && rTot ? ' · ~' + Math.floor(rTot / rPerTrade) + ' trades' : '')
+    ? enveloppePct + '% du capital' + (rStopMax && rTot ? ' · frais ' + rFeeTotal.toFixed(2) + '$' : '')
     : '— % du capital';
 
   // Info funding inline
