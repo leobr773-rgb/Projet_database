@@ -457,7 +457,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
             placeholder="10000" oninput="calcRisk()">
         </div>
         <div>
-          <div style="font-size:10px;color:var(--muted);margin-bottom:3px;">🎯 Risque (%)</div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:3px;">🎯 Enveloppe perte max (%)</div>
           <input id="rc-risk" type="text" inputmode="decimal" value="3"
             style="width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:7px 8px;font-size:13px;font-weight:700;text-align:right;box-sizing:border-box;"
             oninput="calcRisk()">
@@ -495,19 +495,25 @@ tr:hover td{background:rgba(255,255,255,.02)}
       </div>
       <div id="rc-fund-info" style="font-size:11px;font-weight:700;color:var(--muted);text-align:right;margin-bottom:12px;">Funding: —</div>
       <!-- Résultats -->
+      <!-- Taille de position : résultat principal actionnable -->
+      <div style="background:var(--panel2);border-radius:12px;padding:16px;text-align:center;border:2px solid var(--teal);margin-bottom:10px;">
+        <div style="font-size:11px;color:var(--teal);font-weight:700;margin-bottom:6px;">📐 Ouvrir une position de</div>
+        <div style="font-size:30px;font-weight:800;font-family:ui-monospace,monospace" id="risk-size-val">—</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;" id="risk-size-sub">calibré sur l'historique</div>
+      </div>
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
-        <div style="background:var(--panel2);border-radius:10px;padding:14px;text-align:center;border:1px solid var(--blue);">
-          <div style="font-size:11px;color:var(--blue);font-weight:700;margin-bottom:4px;">🎯 Enveloppe totale ($)</div>
-          <div style="font-size:22px;font-weight:800;color:var(--blue);font-family:ui-monospace,monospace" id="risk-total-val">—</div>
+        <div style="background:var(--panel2);border-radius:10px;padding:12px;text-align:center;">
+          <div style="font-size:11px;color:var(--blue);font-weight:700;margin-bottom:4px;">🎯 Enveloppe ($)</div>
+          <div style="font-size:18px;font-weight:800;color:var(--blue);font-family:ui-monospace,monospace" id="risk-total-val">—</div>
           <div style="font-size:10px;color:var(--muted);margin-top:2px;" id="risk-total-pct">— % du capital</div>
         </div>
-        <div style="background:var(--panel2);border-radius:10px;padding:14px;text-align:center;border:1px solid var(--red);">
-          <div style="font-size:11px;color:var(--red);font-weight:700;margin-bottom:4px;">🛑 À risquer max ($)</div>
-          <div style="font-size:22px;font-weight:800;color:var(--red);font-family:ui-monospace,monospace" id="risk-pos-val">—</div>
+        <div style="background:var(--panel2);border-radius:10px;padding:12px;text-align:center;">
+          <div style="font-size:11px;color:var(--red);font-weight:700;margin-bottom:4px;">🛑 Stop max ($)</div>
+          <div style="font-size:18px;font-weight:800;color:var(--red);font-family:ui-monospace,monospace" id="risk-pos-val">—</div>
           <div style="font-size:10px;color:var(--muted);margin-top:2px;" id="risk-pos-pct">net après frais</div>
         </div>
-        <!-- éléments cachés conservés pour compatibilité calcRisk() -->
-        <div style="display:none"><div id="risk-fee-val"></div><div id="risk-fee-pct"></div><div id="risk-size-val"></div><div id="risk-size-sub"></div></div>
+        <!-- éléments cachés pour compatibilité calcRisk() -->
+        <div style="display:none"><div id="risk-fee-val"></div><div id="risk-fee-pct"></div></div>
       </div>
     </div>
 
@@ -2953,20 +2959,20 @@ function calcRisk() {
 
   const fmt = v => capital > 0 ? v.toFixed(2) + '$' : '—';
 
-  // Taille position
-  const sizeEl  = document.getElementById('risk-size-val');
-  const subEl   = document.getElementById('risk-size-sub');
-  if (posSize && posSize > 0) {
-    const lev = posSize / capital;
-    const levColor = lev > 5 ? 'var(--red)' : lev > 3 ? 'var(--gold)' : 'var(--teal)';
+  // Taille position — résultat principal
+  const sizeEl = document.getElementById('risk-size-val');
+  const subEl  = document.getElementById('risk-size-sub');
+  if (posSize && posSize > 0 && histData) {
     sizeEl.textContent = posSize.toFixed(0) + '$';
-    sizeEl.style.color = levColor;
-    subEl.textContent  = 'levier ×' + lev.toFixed(1) + (cappedByLevier ? ' (plafonné ×' + MAX_LEVIER + ')' : '');
-    subEl.style.color  = cappedByLevier ? 'var(--red)' : 'var(--muted)';
+    sizeEl.style.color = 'var(--teal)';
+    const lev = posSize / capital;
+    subEl.textContent = 'stop calibré ' + histData.p75.toFixed(2) + '% · levier ×' + lev.toFixed(1)
+      + (cappedByLevier ? ' ⚠️ plafonné' : '');
+    subEl.style.color = cappedByLevier ? 'var(--red)' : 'var(--muted)';
   } else {
     sizeEl.textContent = '—';
     sizeEl.style.color = 'var(--teal)';
-    subEl.textContent  = histData ? '' : 'pas assez de trades perdants';
+    subEl.textContent  = capital > 0 ? 'enregistre des trades pour calibrer' : '';
     subEl.style.color  = 'var(--muted)';
   }
 
