@@ -2943,8 +2943,8 @@ function calcRisk() {
   // Avec levier fixe : position = capital × levier
   const posSize = capital > 0 ? capital * levier : null;
 
-  // Risque réel par position = position × stop% + frais
-  const rStopAbs   = posSize && stopDist > 0 ? posSize * stopDist / 100 : null;
+  // Risque réel par position = calibré depuis historique (pnlNet/soldeBefore, levier déjà inclus)
+  const rStopAbs   = capital > 0 && stopDist > 0 ? capital * stopDist / 100 : null;
   const rFeeFixed  = posSize ? posSize * feePct / 100 : 0;
   const rFunding   = posSize ? posSize * Math.abs(fundPct) / 100 * fundSign : 0;
   const rFeeTotal  = rFeeFixed + rFunding;
