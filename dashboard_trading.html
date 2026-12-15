@@ -2946,9 +2946,12 @@ function calcRisk() {
   const fundPct      = fundRate * fundHours * fundSign;
   const totalCostPct = stopDist + feePct + fundPct;
 
-  const posSize = (capital > 0 && totalCostPct > 0 && stopDist > 0)
+  const MAX_LEVIER = 10; // plafond sécurité
+  const rawSize = (capital > 0 && totalCostPct > 0 && stopDist > 0)
     ? rTot / (totalCostPct / 100)
     : null;
+  const posSize  = rawSize ? Math.min(rawSize, capital * MAX_LEVIER) : null;
+  const cappedByLevier = rawSize && posSize < rawSize;
 
   // Frais et funding calculés sur la taille de position réelle
   const rFeeFixed = posSize ? posSize * feePct / 100 : capital * feePct / 100;
@@ -2964,11 +2967,17 @@ function calcRisk() {
   const sizeEl  = document.getElementById('risk-size-val');
   const subEl   = document.getElementById('risk-size-sub');
   if (posSize && posSize > 0) {
+    const lev = posSize / capital;
+    const levColor = lev > 5 ? 'var(--red)' : lev > 3 ? 'var(--gold)' : 'var(--teal)';
     sizeEl.textContent = posSize.toFixed(0) + '$';
-    subEl.textContent  = 'levier ×' + (posSize / capital).toFixed(1);
+    sizeEl.style.color = levColor;
+    subEl.textContent  = 'levier ×' + lev.toFixed(1) + (cappedByLevier ? ' (plafonné ×' + MAX_LEVIER + ')' : '');
+    subEl.style.color  = cappedByLevier ? 'var(--red)' : 'var(--muted)';
   } else {
     sizeEl.textContent = '—';
-    subEl.textContent  = histData ? '' : 'pas assez de trades';
+    sizeEl.style.color = 'var(--teal)';
+    subEl.textContent  = histData ? '' : 'pas assez de trades perdants';
+    subEl.style.color  = 'var(--muted)';
   }
 
   document.getElementById('risk-pos-val').textContent   = fmt(rNet);
