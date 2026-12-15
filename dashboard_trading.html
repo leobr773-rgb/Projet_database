@@ -428,11 +428,25 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div style="background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;">
       <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px;">⚖️ Calculateur taille de position</div>
       <!-- Bandeau historique calibration -->
-      <div id="rc-hist-banner" style="display:none;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
-        <span style="font-size:14px;">📊</span>
-        <div style="flex:1;font-size:11px;color:var(--muted);">Stop moyen calibré sur l'historique</div>
-        <div id="rc-hist-val" style="font-size:13px;font-weight:800;color:var(--gold);">—</div>
-        <div id="rc-hist-count" style="font-size:10px;color:var(--muted);"></div>
+      <div id="rc-hist-banner" style="display:none;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <span style="font-size:13px;">📊</span>
+          <div style="font-size:11px;color:var(--muted);flex:1;">Calibré sur <span id="rc-hist-count" style="color:var(--text);font-weight:700;"></span> pertes réelles</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;">
+          <div style="background:var(--panel);border-radius:6px;padding:6px 4px;">
+            <div style="font-size:9px;color:var(--muted);margin-bottom:2px;">Moyenne</div>
+            <div id="rc-hist-avg" style="font-size:12px;font-weight:800;color:var(--muted);">—</div>
+          </div>
+          <div style="background:var(--panel);border-radius:6px;padding:6px 4px;border:1px solid var(--gold);">
+            <div style="font-size:9px;color:var(--gold);margin-bottom:2px;">Utilisé (P75)</div>
+            <div id="rc-hist-val" style="font-size:12px;font-weight:800;color:var(--gold);">—</div>
+          </div>
+          <div style="background:var(--panel);border-radius:6px;padding:6px 4px;">
+            <div style="font-size:9px;color:var(--muted);margin-bottom:2px;">Pire perte</div>
+            <div id="rc-hist-worst" style="font-size:12px;font-weight:800;color:var(--red);">—</div>
+          </div>
+        </div>
       </div>
       <!-- Inputs -->
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
@@ -2879,21 +2893,27 @@ function drawMCPaths(paths, nTrades, objMult, ddLimit, startRatio) {
   svg.innerHTML = html;
 }
 
-// Calcule la perte moyenne réelle en % du capital depuis l'historique
+// Calibration sur les trades PERDANTS uniquement : donne le vrai stop moyen subi
 function calcAvgStopPct() {
-  const trades = (appData?.trades || []).filter(t => (t.type || 'reel') === 'reel' && t.pnl !== 0 && t.pnl !== undefined);
-  if (trades.length === 0) return null;
+  if (!appData?.trades?.length) return null;
   let runSolde = SOLDE_INIT() + totalDeposits();
-  let sumPct = 0, count = 0;
+  const losses = [];
   for (const t of appData.trades) {
     const soldeBefore = runSolde;
     runSolde += pnlNet(t);
-    if ((t.type || 'reel') !== 'reel' || !t.pnl || soldeBefore <= 0) continue;
-    // perte réelle en % du capital avant le trade (valeur absolue)
-    sumPct += Math.abs(pnlNet(t)) / soldeBefore * 100;
-    count++;
+    if ((t.type || 'reel') !== 'reel' || soldeBefore <= 0) continue;
+    const net = pnlNet(t);
+    if (net >= 0) continue;                          // exclure gains et breakeven
+    losses.push(Math.abs(net) / soldeBefore * 100);  // perte nette % capital avant
   }
-  return count > 0 ? { avg: sumPct / count, count } : null;
+  if (losses.length === 0) return null;
+  losses.sort((a, b) => a - b);
+  const avg = losses.reduce((s, v) => s + v, 0) / losses.length;
+  // p75 : 75e percentile pour être conservateur (couvre la majorité des cas)
+  const p75idx = Math.floor(losses.length * 0.75);
+  const p75 = losses[Math.min(p75idx, losses.length - 1)];
+  const worst = losses[losses.length - 1];
+  return { avg, p75, worst, count: losses.length };
 }
 
 function calcRisk() {
@@ -2903,18 +2923,18 @@ function calcRisk() {
   const fundRate  = parseFloat(document.getElementById('rc-fund-rate').value)  || 0;  // %/h sur position
   const fundHours = parseFloat(document.getElementById('rc-fund-hours').value) || 0;
 
-  // Stop calibré sur l'historique
+  // Stop calibré sur les trades perdants uniquement
   const histData = calcAvgStopPct();
-  const stopDist = histData ? histData.avg : 0;
+  const stopDist = histData ? histData.p75 : 0;   // P75 : conservateur, couvre 75% des pertes
 
   // Mise à jour bandeau historique
   const banner = document.getElementById('rc-hist-banner');
-  const histVal = document.getElementById('rc-hist-val');
-  const histCount = document.getElementById('rc-hist-count');
   if (banner && histData) {
-    banner.style.display = 'flex';
-    histVal.textContent  = stopDist.toFixed(2) + '%';
-    histCount.textContent = histData.count + ' trade' + (histData.count > 1 ? 's' : '');
+    banner.style.display = 'block';
+    document.getElementById('rc-hist-count').textContent  = histData.count + ' perte' + (histData.count > 1 ? 's' : '');
+    document.getElementById('rc-hist-avg').textContent    = histData.avg.toFixed(2) + '%';
+    document.getElementById('rc-hist-val').textContent    = histData.p75.toFixed(2) + '%';
+    document.getElementById('rc-hist-worst').textContent  = histData.worst.toFixed(2) + '%';
   } else if (banner) {
     banner.style.display = 'none';
   }
