@@ -495,29 +495,19 @@ tr:hover td{background:rgba(255,255,255,.02)}
       </div>
       <div id="rc-fund-info" style="font-size:11px;font-weight:700;color:var(--muted);text-align:right;margin-bottom:12px;">Funding: —</div>
       <!-- Résultats -->
-      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:8px;">
-        <div style="background:var(--panel2);border-radius:10px;padding:12px;text-align:center;border:1px solid var(--teal);">
-          <div style="font-size:11px;color:var(--teal);margin-bottom:4px;font-weight:700;">📐 Taille position max ($)</div>
-          <div style="font-size:18px;font-weight:800;color:var(--teal);font-family:ui-monospace,monospace" id="risk-size-val">—</div>
-          <div style="font-size:10px;color:var(--muted);margin-top:2px;" id="risk-size-sub">entrez la distance stop</div>
-        </div>
-        <div style="background:var(--panel2);border-radius:10px;padding:12px;text-align:center;">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">🛑 Perte max au stop ($)</div>
-          <div style="font-size:18px;font-weight:800;color:var(--red);font-family:ui-monospace,monospace" id="risk-pos-val">—</div>
-          <div style="font-size:10px;color:var(--muted);margin-top:2px;" id="risk-pos-pct">risque net après frais</div>
-        </div>
-      </div>
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
-        <div style="background:var(--panel2);border-radius:10px;padding:12px;text-align:center;">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">💸 Frais sur position ($)</div>
-          <div style="font-size:18px;font-weight:800;color:var(--gold);font-family:ui-monospace,monospace" id="risk-fee-val">—</div>
-          <div style="font-size:10px;color:var(--muted);margin-top:2px;" id="risk-fee-pct">fixes + funding</div>
-        </div>
-        <div style="background:var(--panel2);border-radius:10px;padding:12px;text-align:center;">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">🎯 Enveloppe totale ($)</div>
-          <div style="font-size:18px;font-weight:800;color:var(--blue);font-family:ui-monospace,monospace" id="risk-total-val">—</div>
+        <div style="background:var(--panel2);border-radius:10px;padding:14px;text-align:center;border:1px solid var(--blue);">
+          <div style="font-size:11px;color:var(--blue);font-weight:700;margin-bottom:4px;">🎯 Enveloppe totale ($)</div>
+          <div style="font-size:22px;font-weight:800;color:var(--blue);font-family:ui-monospace,monospace" id="risk-total-val">—</div>
           <div style="font-size:10px;color:var(--muted);margin-top:2px;" id="risk-total-pct">— % du capital</div>
         </div>
+        <div style="background:var(--panel2);border-radius:10px;padding:14px;text-align:center;border:1px solid var(--red);">
+          <div style="font-size:11px;color:var(--red);font-weight:700;margin-bottom:4px;">🛑 À risquer max ($)</div>
+          <div style="font-size:22px;font-weight:800;color:var(--red);font-family:ui-monospace,monospace" id="risk-pos-val">—</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px;" id="risk-pos-pct">net après frais</div>
+        </div>
+        <!-- éléments cachés conservés pour compatibilité calcRisk() -->
+        <div style="display:none"><div id="risk-fee-val"></div><div id="risk-fee-pct"></div><div id="risk-size-val"></div><div id="risk-size-sub"></div></div>
       </div>
     </div>
 
